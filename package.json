@@ -1,6 +1,9 @@
 {
   "name": "com.uni7",
   "displayName": "Uni7",
-  "version": "0.0.6",
-  "description": "Unityのイベント駆動を効率よく作成使用するためのもの"
+  "version": "0.0.7",
+  "description": "Unityのイベント駆動を効率よく作成使用するためのもの",
+  "dependencies": {
+    "com.unity.inputsystem": "1.14.2"
+  }
 }

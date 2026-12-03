@@ -2,7 +2,8 @@
     "name": "Uni7.Editor",
     "rootNamespace": "Uni7",
     "references": [
-        "Uni7.Runtime"
+        "Uni7.Runtime",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

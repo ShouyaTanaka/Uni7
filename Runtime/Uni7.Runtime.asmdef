@@ -2,7 +2,8 @@
     "name": "Uni7.Runtime",
     "rootNamespace": "",
     "references": [
-        "Unity.ugui"
+        "Unity.ugui",
+        "Unity.InputSystem"
     ],
     "allowUnsafeCode": false,
     "overrideReferences": false,

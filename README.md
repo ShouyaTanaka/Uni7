@@ -5,6 +5,7 @@ Uni7は、Unityプロジェクトの診断、イベントコード生成、UI管
 - **Diagnostics Console / UTLog**: ログの記録・収集・検索・書き出し
 - **Runtime Invoker**: Play Mode中に属性付きメソッドを検索して実行
 - **Event Manager Generator**: イベント定義から型付きC#コードを生成
+- **Uni7 Input**: InputActionAssetの自動生成、入力Event連携、キー再割り当て
 - **UI Workspace / UI runtime**: Window・Modal・Buttonの登録、Addressables経由の表示、プール管理
 - **Setup Manager**: プロジェクト用フォルダ、外部Package、Addressables設定の確認
 
@@ -294,3 +295,81 @@ public async UniTask CloseSettings()
 UI IDでWindow / Modalを開閉でき、`PreloadAsync`、`CloseTopModalAsync`、`CloseAllWindowsAsync`、`CloseAllAsync`、`ReleasePoolAsync`も利用できます。Addressablesのロード、アニメーション、初期プール、最大プール数はUIEntryの設定に従います。
 
 ButtonやコードからUIイベントを発行する場合は、`UIEventHub.PublishOpenWindow`、`PublishOpenModal`、`PublishCloseUI`、`PublishCloseTopModal`、`PublishCloseAll`を使用できます。
+
+## Uni7 Input
+
+Uni7 Input は Unity Input System の InputAction / InputActionMap / InputActionAsset を Uni7 Config から自動生成し、入力通知を Uni7 Event Manager に接続する機能です。
+
+### セットアップ
+
+1. Package ManagerでUni7を導入し、依存Package `com.unity.inputsystem` (1.14.2) を解決します。
+2. `Project Settings > Player > Other Settings > Active Input Handling` を `Input System Package (New)` または `Both` にします。
+3. `Assets > Create > Uni7 > Input Config` からConfigを作成します。
+4. `Tools > Uni7 > Input > Config Editor` を開き、Configを指定します。
+5. Map、Action、Bindingを追加します。
+6. `Generate Input Asset` を実行します。
+7. 生成されたEvent定義とEventManagerコードがコンパイルされた後、`Uni7Input` コンポーネントにConfigを割り当てます。
+
+### ActionとBinding
+
+- Button: `Button` の入力。Started / Performed / Canceledを通知します。
+- Axis: `float` の入力。
+- Vector2: `Vector2` の入力。WASDは2D Vector Compositeとして設定できます。
+- Binding: Direct、1D Axis、2D Vector、One Modifier、Two Modifiersに対応します。
+- Binding PathはInput SystemのControl Pathを指定します。例: `<Keyboard>/space`, `<Gamepad>/buttonSouth`, `<Mouse>/leftButton`, `<Touchscreen>/primaryTouch/press`。
+- Device欄はDirect / Composite BindingのPathとの整合性チェックに使います。Anyは任意のControl Pathを許可します。デバイス表示は、設定済みActionを最後に発火させたControlのデバイスを示します。
+
+### Runtime API
+
+```csharp
+using Uni7.Input;
+using UnityEngine;
+
+public sealed class PlayerInputExample : MonoBehaviour
+{
+    [SerializeField] private Uni7Input input;
+
+    private void Update()
+    {
+        Vector2 move = input.Read<Vector2>("Player", "Move");
+        bool jumpHeld = input.Read<bool>("Player", "Jump");
+        // move / jumpHeldをゲーム側の処理に利用する
+    }
+
+    public void SwitchToUI() => input.SetMap("UI");
+    public void DisablePlayer() => input.DisableMap("Player");
+}
+```
+
+Uni7 Eventへの通知は `Uni7InputEvents.Raised` で購読できます。Input ConfigのGenerate時には既存のEvent Definition Databaseに `ActionNameStarted` / `ActionNamePerformed` / `ActionNameCanceled` が同期され、既存Event Generatorの安全なコード生成処理が実行されます。`Uni7Input` の `Bridge To Event Manager` が有効な場合、同じ通知を既存 `EventEmitter` 経由でEventManagerへ送ります。各EventはButtonならbool、Axisならfloat、Vector2ならVector2の引数を1つ持ちます。
+
+```csharp
+Uni7InputEvents.Raised += data =>
+{
+    if (data.MapName == "Player" && data.ActionName == "Move" && data.Phase == InputEventPhase.Performed)
+        Debug.Log(data.Vector2Value);
+};
+```
+
+### キー再割り当てと保存
+
+```csharp
+input.Rebind("Player", "Jump", bindingIndex, operation => Debug.Log("Rebound"));
+input.SaveBindingOverridesToFile(); // Rebind完了時は既定で自動保存
+input.LoadBindingOverridesFromFile();
+```
+
+保存先は `Application.persistentDataPath` です。初期化時にはConfig IDごとのJSONファイルを自動読み込みします。ファイル名を省略した保存もConfig IDごとのファイルになるため、複数Configの割り当てが混ざりません。`bindingIndex` は対象ActionのBinding一覧におけるインデックスです。Compositeの親Bindingではなく、実際のControlを表すBinding Partを指定してください。
+
+### Debugger
+
+`Tools > Uni7 > Input > Debugger` からPlay Mode中のUni7Inputを指定すると、Action値、Map状態、入力Eventログを確認できます。
+
+### 生成物と安全性
+
+- InputActionAssetは `Assets/Uni7Generated/Input/` に生成します。
+- ConfigとAction / Map / Bindingには安定IDを保持します。BindingのGUIDはConfigから決定的に生成するため、再Generate後も保存済みRebindを維持できます。
+- Configに記録されたAsset GUIDと一致する生成物だけ更新します。生成先に別Assetがある場合は上書きしません。
+- Event Generatorも既存の手動作成コードや生成元不明のコードを上書きしません。
+- 不要になった生成Eventコードは自動削除しません。参照を確認してから手動で削除してください。
+- TouchはControl Pathによる入力を扱います。画面上の仮想スティックやボタンUI自体は、Unity UIまたは別途用意したタッチUIで構築してください。
