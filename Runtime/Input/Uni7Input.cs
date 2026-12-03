@@ -112,9 +112,9 @@ namespace Uni7.Input
             foreach (var action in map.actions)
             {
                 actions[Key(map.name, action.name)] = action;
-                action.started += ctx => OnAction(ctx, InputEventPhase.Started);
-                action.performed += ctx => OnAction(ctx, InputEventPhase.Performed);
-                action.canceled += ctx => OnAction(ctx, InputEventPhase.Canceled);
+                action.started += OnAction;
+                action.performed += OnAction;
+                action.canceled += OnAction;
             }
             if (enableAllMapsInitially)
             {

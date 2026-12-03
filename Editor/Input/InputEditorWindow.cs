@@ -129,8 +129,8 @@ namespace Uni7.Input.Editor
         private void Generate()
         {
             if (!InputGenerator.Validate(config, out var errors)) { EditorUtility.DisplayDialog("Validation Failed", string.Join("\n", errors), "OK"); return; }
-            string folder = "Assets/Uni7Generated/Input";
-            EnsureFolder("Assets/Uni7Generated"); EnsureFolder(folder);
+            string folder = "Assets/Scripts/GenerateEvents/Input";
+            EnsureFolder("Assets/Scripts/GenerateEvents/Input"); EnsureFolder(folder);
             string desiredPath = folder + "/" + MakeSafe(config.EditorConfigName) + "_InputAsset.asset";
             string configOwnerGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(config));
             if (string.IsNullOrEmpty(configOwnerGuid))

@@ -869,8 +869,8 @@ namespace Uni7.Events
             sb.AppendLine("using System.Threading;");
             sb.AppendLine("using Cysharp.Threading.Tasks;");
             sb.AppendLine("using UniRx;");
-            sb.AppendLine("using UnityEngine;
-using Uni7.Input;");
+            sb.AppendLine("using UnityEngine;");
+            sb.AppendLine("using Uni7.Input;");
             sb.AppendLine();
 
             foreach (EventDefinition e in category.events)
