@@ -142,19 +142,61 @@ namespace Uni7.Input.Editor
             string path = !string.IsNullOrEmpty(previousGeneratedPath) && config.GeneratedOwnerConfigGuid == configOwnerGuid
                 ? previousGeneratedPath : desiredPath;
             string existingGuid = AssetDatabase.AssetPathToGUID(path);
-            if (!string.IsNullOrEmpty(existingGuid) &&
-                (existingGuid != config.GeneratedAssetGuid || config.GeneratedOwnerConfigGuid != configOwnerGuid))
+            bool hasExistingAsset = !string.IsNullOrEmpty(existingGuid);
+            bool isRecordedAsOwned = hasExistingAsset &&
+                existingGuid == config.GeneratedAssetGuid &&
+                config.GeneratedOwnerConfigGuid == configOwnerGuid;
+
+            // Older configs may already reference the generated asset but lack ownership metadata.
+            // A direct serialized reference to the exact asset is sufficient to migrate that metadata.
+            string referencedAssetPath = config.GeneratedAsset != null
+                ? AssetDatabase.GetAssetPath(config.GeneratedAsset)
+                : string.Empty;
+            bool isReferencedByThisConfig = hasExistingAsset &&
+                config.GeneratedAsset != null &&
+                referencedAssetPath == path &&
+                AssetDatabase.AssetPathToGUID(referencedAssetPath) == existingGuid;
+
+            InputActionAsset existingAsset = hasExistingAsset
+                ? AssetDatabase.LoadAssetAtPath<InputActionAsset>(path)
+                : null;
+            bool explicitlyAdoptExistingAsset = false;
+
+            if (hasExistingAsset && !isRecordedAsOwned && !isReferencedByThisConfig)
             {
-                EditorUtility.DisplayDialog("安全のため中止", "生成先にUni7が所有していると確認できないAssetがあります。上書きしません。生成先を変更するか、所有関係を確認してください。", "OK"); return;
+                if (existingAsset == null)
+                {
+                    EditorUtility.DisplayDialog("安全のため中止",
+                        "生成先にはInputActionAsset以外のAssetが存在します。上書きしません。生成先を変更してください。", "OK");
+                    return;
+                }
+
+                explicitlyAdoptExistingAsset = EditorUtility.DisplayDialog(
+                    "既存Input Assetの引き継ぎ確認",
+                    "生成先には既存のInputActionAssetがありますが、このInputConfigとの所有関係を確認できません。\n\n" +
+                    "このAssetをこのInputConfigの生成先として登録し、今回の設定内容で更新しますか？\n" +
+                    "既存Assetの内容は更新されます。別用途で使用しているAssetの場合は「中止」を選んでください。",
+                    "引き継いで更新", "中止");
+                if (!explicitlyAdoptExistingAsset) return;
             }
+
+            if (isReferencedByThisConfig &&
+                !string.IsNullOrEmpty(config.GeneratedOwnerConfigGuid) &&
+                config.GeneratedOwnerConfigGuid != configOwnerGuid)
+            {
+                EditorUtility.DisplayDialog("安全のため中止",
+                    "このInputActionAssetは別のInputConfigの所有情報を持っています。意図しない共有・上書きを防ぐため中止しました。", "OK");
+                return;
+            }
+
             InputActionAsset generated = null;
             try
             {
                 generated = InputGenerator.Generate(config, path);
-                if (!string.IsNullOrEmpty(existingGuid))
+                if (hasExistingAsset)
                 {
-                    var old = AssetDatabase.LoadAssetAtPath<InputActionAsset>(path);
-                    if (old == null) throw new System.InvalidOperationException("既存生成Assetの型がInputActionAssetではありません。");
+                    var old = existingAsset;
+                    if (old == null) throw new System.InvalidOperationException("既存Assetの型がInputActionAssetではありません。");
                     string previousJson = old.ToJson();
                     try { old.LoadFromJson(generated.ToJson()); }
                     catch
